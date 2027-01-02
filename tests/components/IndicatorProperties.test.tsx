@@ -61,6 +61,14 @@ describe('indicator properties', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('selects the liquidation heatmap style', () => {
+    const { onUpdate } = openProperties('Stop Liquidity', [10]);
+    const style = screen.getByLabelText('Heatmap style');
+    expect(style).toHaveValue('viridis');
+    fireEvent.change(style, { target: { value: 'magma' } });
+    expect(onUpdate).toHaveBeenLastCalledWith('example', { settings: { heatmapStyle: 'magma' } });
+  });
+
   it('applies the FVG integer and minimum rules and accepts zero', () => {
     const { onUpdate } = openProperties('FVG', [5]);
     const limit = screen.getByRole('spinbutton', { name: 'Max extension (bars)' });

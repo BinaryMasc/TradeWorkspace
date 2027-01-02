@@ -11,17 +11,38 @@ const CELL_AMOUNT_PIXELS = 46;
 const MIN_AMOUNT_SHARE = 0.03;
 const SHADES = 64;
 const VIRIDIS = ['440154', '482878', '3e4989', '31688e', '26828e', '1f9e89', '35b779', '6ece58', 'b5de2b', 'fde725'];
+const MAGMA = ['07060f', '180f3d', '440f76', '721f81', '9e2f7f', 'cd4071', 'f1605d', 'fd9668', 'feca8d', 'fcfdbf'];
 
-export const HEAT_COLORS = Array.from({ length: SHADES }, (_, shade) => {
-  const position = shade / (SHADES - 1) * (VIRIDIS.length - 1);
-  const index = Math.min(VIRIDIS.length - 2, Math.floor(position));
-  const channels = [0, 2, 4].map(offset => {
-    const from = parseInt(VIRIDIS[index].slice(offset, offset + 2), 16);
-    const to = parseInt(VIRIDIS[index + 1].slice(offset, offset + 2), 16);
-    return Math.round(from + (to - from) * (position - index));
+/** A lift below 1 gives small amounts more of the palette. The scale shows the same curve. */
+function createShades(palette: string[], lift = 1) {
+  return Array.from({ length: SHADES }, (_, shade) => {
+    const position = (shade / (SHADES - 1)) ** lift * (palette.length - 1);
+    const index = Math.min(palette.length - 2, Math.floor(position));
+    const channels = [0, 2, 4].map(offset => {
+      const from = parseInt(palette[index].slice(offset, offset + 2), 16);
+      const to = parseInt(palette[index + 1].slice(offset, offset + 2), 16);
+      return Math.round(from + (to - from) * (position - index));
+    });
+    return `rgb(${channels.join(',')})`;
   });
-  return `rgb(${channels.join(',')})`;
-});
+}
+
+interface HeatmapStyle {
+  label: string;
+  colors: string[];
+  grid: string;
+  /** Share of the peak above which cells are bright enough for dark text. */
+  darkTextFrom: number;
+}
+
+/** Style names are saved with charts, so do not rename them. */
+export const HEATMAP_STYLES = {
+  viridis: { label: 'Viridis (green and yellow)', colors: createShades(VIRIDIS), grid: 'rgba(48, 16, 84, 0.45)', darkTextFrom: 0.55 },
+  magma: { label: 'Magma (purple and orange)', colors: createShades(MAGMA, 0.6), grid: 'rgba(7, 6, 15, 0.65)', darkTextFrom: 0.4 },
+} satisfies Record<string, HeatmapStyle>;
+
+export type HeatmapStyleName = keyof typeof HEATMAP_STYLES;
+export const DEFAULT_HEATMAP_STYLE: HeatmapStyleName = 'viridis';
 
 const compactUsd = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1,
@@ -58,7 +79,9 @@ export function drawLiquidationHeatmap(
   { times, rows, minPrice, rowRatio, cells }: LiquidationHeatmap,
   opacity: number,
   alwaysShowAmounts = false,
+  styleName: HeatmapStyleName = DEFAULT_HEATMAP_STYLE,
 ) {
+  const style: HeatmapStyle = HEATMAP_STYLES[styleName];
   const logRow = Math.log(rowRatio);
   const priceAt = (row: number) => minPrice * rowRatio ** row;
   const rowAt = (price: number) => Math.floor(Math.log(price / minPrice) / logRow);
@@ -138,12 +161,12 @@ export function drawLiquidationHeatmap(
         if (amount < peak * MIN_AMOUNT_SHARE) continue;
         const text = preciseUsd.format(amount);
         if (ctx.measureText(text).width + 4 > right - left) continue;
-        ctx.fillStyle = shadeOf(amount) > SHADES * 0.55 ? '#0f172a' : '#f1f5f9';
+        ctx.fillStyle = shadeOf(amount) > SHADES * style.darkTextFrom ? '#0f172a' : '#f1f5f9';
         ctx.fillText(text, (left + right) / 2, (edges[band] + edges[band + 1]) / 2);
       }
     }
   }
-  ctx.fillStyle = 'rgba(48, 16, 84, 0.45)';
+  ctx.fillStyle = style.grid;
   const chartLeft = columns[0].left;
   if (barSpace.bar * columnBars >= MIN_GRID_PIXELS) {
     for (const { left } of columns) ctx.fillRect(left, edges[bands], 1, edges[0] - edges[bands]);
@@ -158,17 +181,17 @@ export function drawLiquidationHeatmap(
       const shade = shadeOf(columns[column].values[band]);
       let end = column + 1;
       while (end < columns.length && shadeOf(columns[end].values[band]) === shade) end++;
-      ctx.fillStyle = HEAT_COLORS[shade];
+      ctx.fillStyle = style.colors[shade];
       ctx.fillRect(columns[column].left, top, columns[end - 1].right - columns[column].left, height);
       column = end;
     }
   }
 
-  if (peak > 0) drawScale(ctx, bounding.height, peak);
+  if (peak > 0) drawScale(ctx, bounding.height, peak, style.colors);
   ctx.restore();
 }
 
-function drawScale(ctx: CanvasRenderingContext2D, chartHeight: number, peak: number) {
+function drawScale(ctx: CanvasRenderingContext2D, chartHeight: number, peak: number, colors: string[]) {
   const width = 96;
   const left = 10;
   const top = chartHeight - 22;
@@ -176,7 +199,7 @@ function drawScale(ctx: CanvasRenderingContext2D, chartHeight: number, peak: num
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
   ctx.fillRect(left - 4, top - 16, width + 8, 32);
-  HEAT_COLORS.forEach((color, shade) => {
+  colors.forEach((color, shade) => {
     ctx.fillStyle = color;
     ctx.fillRect(left + shade * width / SHADES, top + 3, width / SHADES + 0.5, 8);
   });

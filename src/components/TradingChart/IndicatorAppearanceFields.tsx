@@ -1,6 +1,6 @@
 import type { CustomIndicatorDefinition } from '../../lib/chart/indicatorDefinition';
 import type { IndicatorChanges, IndicatorInstance } from '../../types/indicatorTypes';
-import { ColorField, OpacityField } from './AppearanceInputs';
+import { ColorField, OpacityField, SelectField } from './AppearanceInputs';
 
 interface AppearanceProps {
   instance: IndicatorInstance;
@@ -18,6 +18,9 @@ export function IndicatorAppearanceFields({ instance, definition, onChange }: Ap
         const setValue = (value: string | boolean) => onChange({ settings: { [field.key]: value } });
         if (field.type === 'color') {
           return <ColorField key={field.key} label={field.label} value={String(value)} onChange={setValue} />;
+        }
+        if (field.type === 'select') {
+          return <SelectField key={field.key} label={field.label} value={String(value)} onChange={setValue} options={field.options} />;
         }
         return (
           <label key={field.key} className="flex items-center gap-2 text-xs text-slate-400">

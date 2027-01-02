@@ -3,7 +3,7 @@ import type { IndicatorLevel } from '../../../services/indicatorLevels';
 import { loadBitcoinGex } from '../../../services/bitcoinGex';
 import { DEFAULT_STOP_THRESHOLD_MILLIONS, isUsdtPair, loadStopLiquidity } from '../../../services/stopLiquidity';
 import type { CustomIndicatorDefinition } from '../indicatorDefinition';
-import { drawLiquidationHeatmap } from './liquidationHeatmap';
+import { DEFAULT_HEATMAP_STYLE, drawLiquidationHeatmap, HEATMAP_STYLES, type HeatmapStyleName } from './liquidationHeatmap';
 
 const draw: IndicatorTemplate['draw'] = ({ ctx, kLineDataList, indicator, visibleRange, bounding, yAxis }) => {
   const levels: IndicatorLevel[] = indicator.extendData?.levels ?? [];
@@ -98,7 +98,7 @@ const drawStopProfile: NonNullable<IndicatorTemplate['draw']> = ({ ctx, kLineDat
 const drawStopLiquidity: NonNullable<IndicatorTemplate['draw']> = params => {
   const { heatmap, settings, opacity } = params.indicator.extendData ?? {};
   if (heatmap && settings?.showHeatmap !== false && params.kLineDataList.length) {
-    drawLiquidationHeatmap(params, heatmap, opacity, settings?.showAmounts === true);
+    drawLiquidationHeatmap(params, heatmap, opacity, settings?.showAmounts === true, settings?.heatmapStyle);
   }
   if (settings?.showStops !== false) drawStopProfile(params);
   return true;
@@ -121,6 +121,10 @@ export const stopLiquidity: CustomIndicatorDefinition = {
   settings: [
     { key: 'sellColor', type: 'color', label: 'Sell stops', default: '#fb7185' },
     { key: 'showHeatmap', type: 'checkbox', label: 'Show liquidation heatmap', default: true },
+    {
+      key: 'heatmapStyle', type: 'select', label: 'Heatmap style', default: DEFAULT_HEATMAP_STYLE,
+      options: (Object.keys(HEATMAP_STYLES) as HeatmapStyleName[]).map(value => ({ value, label: HEATMAP_STYLES[value].label })),
+    },
     { key: 'showAmounts', type: 'checkbox', label: 'Always show amounts', default: false },
     { key: 'showStops', type: 'checkbox', label: 'Show reported stops', default: true },
   ],

@@ -16,6 +16,7 @@ type SettingField = {
 } & (
   | { type: 'color'; default: string }
   | { type: 'checkbox'; default: boolean }
+  | { type: 'select'; default: string; options: { label: string; value: string }[] }
 );
 
 export interface IndicatorParameter {
@@ -91,6 +92,8 @@ export function resolveIndicatorSettings(instance: IndicatorInstance, definition
     }
     if (field.type === 'checkbox') {
       settings[field.key] = typeof value === 'boolean' ? value : field.default;
+    } else if (field.type === 'select') {
+      settings[field.key] = field.options.find(option => option.value === value)?.value ?? field.default;
     } else {
       settings[field.key] = typeof value === 'string' ? value : field.default;
     }

@@ -1,7 +1,8 @@
 import { ANCHORED_VWAP_INDICATOR, OPEN_RANGE_END, getIndexRange } from '../../../src/lib/chart/indicators/anchoredVWAP';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerIndicator, IndicatorSeries } from 'klinecharts';
-import { registerCustomIndicators } from '../../../src/lib/chart/customIndicators';
+import { resolveIndicatorSettings } from '../../../src/lib/chart/indicatorDefinition';
+import { getCustomIndicator, registerCustomIndicators } from '../../../src/lib/chart/customIndicators';
 
 vi.mock('klinecharts', () => ({
   registerIndicator: vi.fn(),
@@ -212,4 +213,13 @@ it('draws stops as bars sized by notional and keeps them off historical views', 
   params.indicator.extendData.settings.showStops = false;
   draw({ ...params, visibleRange: { to: 2 } });
   expect(bars).toEqual([]);
+});
+
+it('keeps a saved heatmap style and replaces a missing or unknown one', () => {
+  const resolve = (settings?: Record<string, string>) => resolveIndicatorSettings({
+    id: 'stops', name: 'Stop Liquidity', calcParams: [10], color: '#ffffff', opacity: 1, visible: true, paneId: 'candle_pane', settings,
+  }, getCustomIndicator('Stop Liquidity')).settings?.heatmapStyle;
+  expect(resolve({ heatmapStyle: 'magma' })).toBe('magma');
+  expect(resolve({ heatmapStyle: 'unknown' })).toBe('viridis');
+  expect(resolve()).toBe('viridis');
 });

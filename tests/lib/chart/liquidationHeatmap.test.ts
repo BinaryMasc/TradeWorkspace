@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { drawLiquidationHeatmap, HEAT_COLORS } from '../../../src/lib/chart/indicators/liquidationHeatmap';
+import { drawLiquidationHeatmap, HEATMAP_STYLES, type HeatmapStyleName } from '../../../src/lib/chart/indicators/liquidationHeatmap';
+
+const HEAT_COLORS = HEATMAP_STYLES.viridis.colors;
 
 function setup(barWidth = 10) {
   const fills: { color: string; x: number; y: number; width: number; height: number; mode: string }[] = [];
@@ -23,10 +25,10 @@ function setup(barWidth = 10) {
     },
   };
   const heatmap = { times: [10, 20], rows: 4, minPrice: 100, rowRatio, cells: new Float32Array([0, 0, 0, 8, 0, 0, 4, 8]) };
-  const draw = (showAmounts = false) => drawLiquidationHeatmap(params as never, heatmap, 0.5, showAmounts);
+  const draw = (showAmounts = false, style?: HeatmapStyleName) => drawLiquidationHeatmap(params as never, heatmap, 0.5, showAmounts, style);
   const amounts = () => ctx.fillText.mock.calls.map(call => call[0]).filter(text => !/^(\$0|est)/.test(text));
   const cells = () => fills.filter(fill => HEAT_COLORS.includes(fill.color) && fill.mode === 'destination-over');
-  return { params, heatmap, draw, cells, amounts };
+  return { params, heatmap, draw, fills, cells, amounts };
 }
 
 it('paints merged bands behind the candles from the first modeled step to the right edge', () => {
@@ -64,4 +66,14 @@ it('labels cells with their amounts when zoomed in or when always enabled', () =
   near.params.bounding.width = 200;
   near.draw();
   expect(near.amounts()).toContain('$8.12M');
+});
+
+it('paints the cells, grid, and scale with the selected style', () => {
+  const { draw, fills, cells } = setup();
+  const { colors, grid } = HEATMAP_STYLES.magma;
+  draw(false, 'magma');
+  expect(cells()).toEqual([]);
+  expect(fills).toContainEqual(expect.objectContaining({ color: colors[63], x: 10, y: 0, width: 90, height: 100 }));
+  expect(fills.some(fill => fill.color === grid)).toBe(true);
+  expect(fills.filter(fill => fill.mode === 'source-over' && colors.includes(fill.color))).toHaveLength(colors.length);
 });
